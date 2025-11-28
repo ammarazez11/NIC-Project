@@ -47,21 +47,25 @@ class AIHandler:
             ]
         )
 
-    def _setup_model(self):
+    def _setup_model(self, model_name="gemini-2.5-flash"):
         return genai.GenerativeModel(
-            model_name="gemini-2.5-flash",
+            model_name=model_name,
             tools=[self.nmap_tool]
         )
 
-    def start_new_session(self, mode, style):
+    def start_new_session(self, mode, style, model_name="gemini-2.5-flash"):
         if not self.model:
-            raise ValueError("API Key not configured.")
+            # Try to re-init if key was added later, but usually handled by caller
+            if self.api_key:
+                 genai.configure(api_key=self.api_key)
+            else:
+                raise ValueError("API Key not configured.")
             
         system_instruction = get_system_prompt(mode, style)
         
-        # Re-initialize model with new system instruction
+        # Re-initialize model with new system instruction and model name
         self.model = genai.GenerativeModel(
-            model_name="gemini-2.5-flash",
+            model_name=model_name,
             tools=[self.nmap_tool],
             system_instruction=system_instruction
         )

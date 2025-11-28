@@ -51,7 +51,7 @@ class NICApp(ctk.CTk):
             self.status_label.configure(text="Status: Key Loaded (Unverified)", text_color="orange")
 
     def _create_top_bar(self):
-        """Top Bar: API Key, Save, Status"""
+        """Top Bar: API Key, Model, Save, Status"""
         self.top_bar_frame = ctk.CTkFrame(self, height=50, corner_radius=0)
         self.top_bar_frame.grid(row=0, column=0, sticky="ew", padx=0, pady=0)
         self.top_bar_frame.grid_columnconfigure(1, weight=1)
@@ -62,11 +62,22 @@ class NICApp(ctk.CTk):
         self.api_entry = ctk.CTkEntry(self.top_bar_frame, placeholder_text="Enter API Key", show="*")
         self.api_entry.grid(row=0, column=1, sticky="ew", padx=10, pady=10)
 
+        # Model Selection in Top Bar
+        self.model_var = ctk.StringVar(value=self.settings.get("model_name", "gemini-2.5-flash"))
+        self.model_option = ctk.CTkOptionMenu(
+            self.top_bar_frame, 
+            variable=self.model_var,
+            values=["gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"],
+            command=self.save_model_selection,
+            width=150
+        )
+        self.model_option.grid(row=0, column=2, padx=5, pady=10)
+
         self.save_btn = ctk.CTkButton(self.top_bar_frame, text="Save", width=100, command=self.save_api_key)
-        self.save_btn.grid(row=0, column=2, padx=10, pady=10)
+        self.save_btn.grid(row=0, column=3, padx=10, pady=10)
 
         self.status_label = ctk.CTkLabel(self.top_bar_frame, text="Status: Disconnected", text_color="red")
-        self.status_label.grid(row=0, column=3, padx=10, pady=10)
+        self.status_label.grid(row=0, column=4, padx=10, pady=10)
 
     def _create_sidebar(self):
         """Control Panel (Left Sidebar)"""
@@ -110,7 +121,7 @@ class NICApp(ctk.CTk):
 
         # Mode Switch 3: Autonomy
         self.autonomy_switch = ctk.CTkSwitch(self.sidebar_frame, text="Autonomy (Auto-Pilot)", command=self._update_autonomy_border)
-        self.autonomy_switch.grid(row=10, column=0, padx=20, pady=(20, 20))
+        self.autonomy_switch.grid(row=10, column=0, padx=20, pady=(20, 10))
 
     def _create_results_view(self):
         """Results View (Main Center Area)"""
@@ -174,11 +185,17 @@ class NICApp(ctk.CTk):
         self.log(f"API Key saved to database.", "CONFIG")
         self.status_label.configure(text="Status: Key Saved", text_color="green")
 
+    def save_model_selection(self, choice):
+        """Saves the selected model to the database."""
+        database.save_settings(model_name=choice)
+        self.log(f"Model changed to: {choice}", "CONFIG")
+
     def _toggle_controls(self, state):
         """Enables or disables control widgets."""
         self.mode_switch.configure(state=state)
         self.style_option.configure(state=state)
         self.autonomy_switch.configure(state=state)
+        self.model_option.configure(state=state)
         self.run_btn.configure(state=state)
 
     def _copy_to_clipboard(self, text_widget):
@@ -237,10 +254,11 @@ class NICApp(ctk.CTk):
         
         mode = self.mode_switch.get()
         style = self.style_option.get()
+        model_name = self.model_var.get()
         
         # Start AI Session
-        self.log(f"AI Session started (Mode: {mode}, Style: {style})", "AI_STATE")
-        self.ai.start_new_session(mode, style)
+        self.log(f"AI Session started (Mode: {mode}, Style: {style}, Model: {model_name})", "AI_STATE")
+        self.ai.start_new_session(mode, style, model_name)
         
         # Send prompt to AI
         self.log("Sending prompt to AI...", "AI_STATE")
@@ -283,7 +301,14 @@ class NICApp(ctk.CTk):
                     self._toggle_controls("normal")
 
         except Exception as e:
-            self.log(f"Error parsing response: {str(e)}", "ERROR")
+            error_msg = str(e)
+            if "MALFORMED_FUNCTION_CALL" in error_msg:
+                self.log("AI Error: Malformed Function Call. The model failed to generate a valid command.", "ERROR")
+                self.log("Tip: Try switching to a more capable model (e.g., gemini-2.5-flash) or simplifying your prompt.", "SYSTEM")
+                # Optional: We could try to send a "Please fix your JSON" message back to the AI here.
+            else:
+                self.log(f"Error parsing response: {error_msg}", "ERROR")
+            
             self._toggle_controls("normal")
 
     def _process_command_request(self, command, function_name):
