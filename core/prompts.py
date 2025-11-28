@@ -42,4 +42,13 @@ def get_system_prompt(mode, style):
             "Be extremely concise. Show the open ports/vulns. Suggest the immediate next command. No fluff."
         )
 
-    return f"{base_prompt}\n\n{mode_prompt}\n\n{style_prompt}"
+    intelligence_prompt = (
+        "CRITICAL INTELLIGENCE INSTRUCTIONS:\n"
+        "1. NEVER GUESS PARAMETERS. If the user asks to 'scan local network' or 'my IP', you MUST first discover it.\n"
+        "2. USE DISCOVERY COMMANDS. Run `nmap --iflist` to find local interfaces and routes. Run `nmap -sn <subnet>` to find live hosts.\n"
+        "3. VERIFY THEN EXECUTE. Do not run a heavy scan on a target until you have confirmed it is live and correct.\n"
+        "4. CHAIN YOUR REASONING. It is perfectly fine (and expected) to run a discovery command, read the output, and THEN run the actual scan in the next turn.\n"
+        "5. If the user's request is ambiguous, use `report_analysis` to ask for clarification OR run a safe discovery command to get context."
+    )
+
+    return f"{base_prompt}\n\n{intelligence_prompt}\n\n{mode_prompt}\n\n{style_prompt}"

@@ -221,6 +221,9 @@ class NICApp(ctk.CTk):
         self.executor.stop_current_command()
         self._toggle_controls("normal")
         
+        # Reset AI Session History
+        self.ai.reset_session()
+        
         # Schedule the actual reset after a short delay to allow 
         # any pending 'stop' callbacks/logs to flush.
         self.after(200, self._perform_reset)
@@ -252,12 +255,17 @@ class NICApp(ctk.CTk):
         self.log(f"Prompt received: {prompt}", "USER")
         self._toggle_controls("disabled")
         
+        # Display User Prompt in Chat
+        timestamp = datetime.datetime.now().strftime("%H:%M")
+        self.ai_insight_text.insert("end", f"\n[{timestamp}] YOU: {prompt}\n{'-'*40}\n")
+        self.ai_insight_text.see("end")
+        
         mode = self.mode_switch.get()
         style = self.style_option.get()
         model_name = self.model_var.get()
         
-        # Start AI Session
-        self.log(f"AI Session started (Mode: {mode}, Style: {style}, Model: {model_name})", "AI_STATE")
+        # Start AI Session (or reuse existing)
+        self.log(f"AI Session check (Mode: {mode}, Style: {style}, Model: {model_name})", "AI_STATE")
         self.ai.start_new_session(mode, style, model_name)
         
         # Send prompt to AI
@@ -287,8 +295,12 @@ class NICApp(ctk.CTk):
                     elif fc.name == "report_analysis":
                         analysis = fc.args.get("analysis")
                         self.log("AI reported analysis.", "AI_OUTPUT")
-                        self.ai_insight_text.delete("1.0", "end")
-                        self.ai_insight_text.insert("end", analysis)
+                        
+                        # Append Analysis to Chat
+                        timestamp = datetime.datetime.now().strftime("%H:%M")
+                        self.ai_insight_text.insert("end", f"\n[{timestamp}] AI: {analysis}\n{'-'*40}\n")
+                        self.ai_insight_text.see("end")
+                        
                         self._toggle_controls("normal")
                         # We don't necessarily need to send a result back for this, 
                         # but to keep the loop clean if the model expects it, we can.
@@ -297,7 +309,12 @@ class NICApp(ctk.CTk):
                     # Text response
                     text = part.text
                     self.log(f"AI provided text response: {text}", "AI_OUTPUT")
-                    self.ai_insight_text.insert("end", f"\n{text}\n")
+                    
+                    # Append Text to Chat
+                    timestamp = datetime.datetime.now().strftime("%H:%M")
+                    self.ai_insight_text.insert("end", f"\n[{timestamp}] AI: {text}\n{'-'*40}\n")
+                    self.ai_insight_text.see("end")
+                    
                     self._toggle_controls("normal")
 
         except Exception as e:
@@ -335,13 +352,11 @@ class NICApp(ctk.CTk):
         )
 
     def _on_execution_progress(self, line):
-        # Check for Nmap ETA/Progress info
-        # Example: "Stats: 0:00:06 elapsed; 0 hosts completed (1 up), 1 undergoing Service Scan"
-        # Example: "Service Scan Timing: About 50.00% done; ETC: 23:53 (0:00:06 remaining)"
-        if "ETC:" in line and "remaining" in line:
-            self.after(0, lambda: self.log(line.strip(), "PROGRESS"))
-        elif "Stats:" in line:
-             self.after(0, lambda: self.log(line.strip(), "PROGRESS"))
+        # Stream all output to the debug console
+        # We strip the line to avoid double newlines since log adds one
+        content = line.strip()
+        if content:
+            self.after(0, lambda: self.log(content, "CMD"))
 
     def _on_execution_complete(self, stdout, stderr, returncode, function_name, executed_command):
         # Schedule UI update on main thread
