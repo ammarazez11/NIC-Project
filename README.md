@@ -18,6 +18,20 @@ NIC is a modern, AI-powered graphical interface for Nmap, designed to bridge the
 *   **Modern UI**: Built with `customtkinter` for a sleek, dark-themed experience.
 *   **Persistent Settings**: API keys, themes, and model preferences are saved locally in SQLite.
 
+## Requirements
+
+### System Requirements
+*   **Operating System**: Linux (Kali Linux recommended), macOS, or Windows.
+*   **Nmap**: The core network scanning tool. Must be installed and accessible in your system's PATH.
+    *   *Install on Debian/Kali*: `sudo apt install nmap`
+*   **SQLite3**: Used for the local database. (Usually pre-installed on most systems).
+
+### Python Requirements
+*   **Python 3.10+**: Required for modern features.
+*   **Dependencies**: Listed in `requirements.txt`.
+    *   `customtkinter`: For the modern GUI.
+    *   `google-generativeai`: For interacting with Gemini models.
+
 ## Installation
 
 1.  **Clone the repository**:
