@@ -1,114 +1,82 @@
-# Nmap Intelligence Console (NIC) - Walkthrough
 # Nmap Intelligence Console (NIC)
 
-NIC is a modern, AI-powered graphical interface for Nmap, designed to bridge the gap between raw network scanning and actionable intelligence. It leverages Google's Gemini models to analyze scan results, provide educational insights, and even autonomously execute multi-step security assessments.
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![Nmap](https://img.shields.io/badge/Nmap-required-4682B4)
+![Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-8E75B2?logo=googlegemini&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-green.svg)
+
+A desktop GUI for Nmap with an AI analyst built in. You describe a scan in plain English, NIC runs the matching Nmap command, streams the output live, and Google Gemini explains what the results mean and what to look at next.
+
+Built as an ethical-hacking course project (2025).
 
 ## Features
 
-*   **AI-Powered Analysis**: Integrates Google Gemini (Flash/Pro) to explain Nmap results, identify vulnerabilities, and suggest next steps.
-*   **Conversational Interface**: Chat with the AI about your scan results. The agent remembers context, allowing for deep-dive discussions.
-*   **Real-Time Execution**: Watch Nmap commands execute in real-time with a streaming debug console.
-*   **Smart Autonomy**:
-    *   **Task Mode**: Executes single commands with precision.
-    *   **Agent Mode**: Autonomous problem solving (e.g., "Scan network" -> Discovers IP -> Scans Subnet -> Analyzes Hosts).
-    *   **Dynamic Discovery**: Automatically identifies local network interfaces and subnets before scanning.
-*   **Flexible Configuration**:
-    *   **Model Selection**: Choose between `gemini-2.5-flash`, `gemini-2.0-flash`, and others.
-    *   **Analysis Styles**: Switch between "Educational" (verbose teaching) and "Focus" (concise reporting).
-*   **Modern UI**: Built with `customtkinter` for a sleek, dark-themed experience.
-*   **Persistent Settings**: API keys, themes, and model preferences are saved locally in SQLite.
+- **Plain-English scans.** Type "scan localhost for open ports" and NIC builds and runs the Nmap command.
+- **AI analysis.** Gemini explains open ports, services and likely weaknesses, and suggests next steps.
+- **Two modes.**
+  - *Task mode* runs a single command.
+  - *Agent mode* chains steps on its own: find the local interface, scan the subnet, then analyze each host.
+- **Single scanning tool.** The model is given one tool, `execute_nmap`, plus a reporting tool.
+- **Conversational follow-ups.** Ask questions about the last scan; the chat keeps context.
+- **Live console.** Raw Nmap output streams in real time next to the AI insight.
+- **Two analysis styles.** *Educational* (explains as it goes) or *Focus* (short report).
+- **Model choice.** Pick between Gemini Flash and Pro models from a dropdown.
+- **Dark UI** built with `customtkinter`. Settings persist in a local SQLite file.
 
 ## Requirements
 
-### System Requirements
-*   **Operating System**: Linux (Kali Linux recommended), macOS, or Windows.
-*   **Nmap**: The core network scanning tool. Must be installed and accessible in your system's PATH.
-    *   *Install on Debian/Kali*: `sudo apt install nmap`
-*   **SQLite3**: Used for the local database. (Usually pre-installed on most systems).
-
-### Python Requirements
-*   **Python 3.10+**: Required for modern features.
-*   **Dependencies**: Listed in `requirements.txt`.
-    *   `customtkinter`: For the modern GUI.
-    *   `google-generativeai`: For interacting with Gemini models.
+- Python 3.10+
+- Nmap on your `PATH` (`sudo apt install nmap` on Debian/Kali)
+- A Google Gemini API key
+- Linux (Kali recommended) or macOS. Windows is not supported (the executor uses `os.setsid`).
 
 ## Installation
 
-1.  **Clone the repository**:
-    ```bash
-    git clone <repository_url>
-    cd EH_Project
-    ```
-
-2.  **Set up Virtual Environment** (Recommended):
-    ```bash
-    python3 -m venv venv
-    source venv/bin/activate
-    ```
-
-3.  **Install Dependencies**:
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-4.  **Install Nmap**:
-    Ensure `nmap` is installed on your system and accessible in your PATH.
-    *   Kali/Debian: `sudo apt install nmap`
+```bash
+git clone https://github.com/ammarazez11/NIC-Project.git
+cd NIC-Project
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
 
 ## Usage
 
-### Quick Start
-Simply run the startup script:
 ```bash
-./start_nic.sh
+./start_nic.sh        # or: python3 main.py
 ```
 
-### Manual Start
-```bash
-source venv/bin/activate
-python3 main.py
+1. Paste your Gemini API key in the top bar and click **Save**.
+2. Pick a model (default `gemini-2.5-flash`).
+3. Type a request such as *"Discover devices on my local network"* and click **EXECUTE**.
+4. Read the **Raw Output** and **AI Insight** tabs, then ask follow-up questions in the chat.
+
+Some scan types (for example `-sS`) need root. Run with `sudo` or stick to unprivileged scans.
+
+## Project structure
+
+```
+core/
+  ai_handler.py   Gemini client, tool calling and agent loop
+  executor.py     Runs Nmap and streams output
+  prompts.py      System prompts for each analysis style
+ui/
+  main_window.py  customtkinter interface
+database.py       Local settings (API key, theme, model)
+main.py           Entry point
 ```
 
-### Getting Started
-1.  **API Key**: On first launch, enter your Google Gemini API Key in the top bar and click **Save**.
-2.  **Select Model**: Choose your preferred AI model from the dropdown (default: `gemini-2.5-flash`).
-3.  **Run a Scan**:
-    *   Type a prompt like *"Scan localhost for open ports"* or *"Discover devices on my local network"*.
-    *   Click **EXECUTE**.
-4.  **Interact**:
-    *   View raw Nmap output in the **Raw Output** tab.
-    *   Read the AI's analysis in the **AI Insight** tab.
-    *   Ask follow-up questions in the chat!
+## Security notes
 
-## Configuration
-
-*   **Database**: Settings are stored in `nic_app.db`. You can inspect it with `sqlite3 nic_app.db`.
-*   **Models**: The app supports various Gemini models. If you encounter errors with "Lite" models, try switching to the standard Flash model.
+- Your API key is stored only in a local `nic_app.db` file, which is git-ignored. Never commit it.
+- **Known limitation:** the command the model returns is run through a shell (`shell=True`) without checking that it is an Nmap command. Treat NIC as a lab tool and run it in an isolated VM. Validating commands against an allow-list is on the roadmap.
+- **Only scan networks you own or have written permission to test.** Unauthorized scanning is illegal in many countries.
 
 ## Troubleshooting
 
-*   **"Malformed Function Call"**: If the AI fails to execute a command, try switching to a more capable model (e.g., `gemini-2.5-flash`) or simplifying your prompt.
-*   **Permission Denied**: Some Nmap scans (like `-sS`) require root privileges. Run the app with `sudo` if needed, or stick to unprivileged scans.
+- **"Malformed function call"**: switch to a stronger model (for example `gemini-2.5-flash`) or simplify the prompt.
+- **Permission denied**: the scan type needs root privileges.
 
-## Verification Steps
-- [ ] Launch the app and verify the UI loads.
-- [ ] Save a dummy API key and restart to verify persistence.
-- [ ] Run a simple command (e.g., "list files in current dir" -> AI should try to run `ls` or similar if allowed, or just ask for nmap). *Note: The tool is restricted to `execute_nmap`, so ask for a network scan.*
-- [ ] Try "Scan 127.0.0.1" and verify the flow.
+## License
 
-## Database Access
-The application stores configuration settings (API Key, Theme) in a local SQLite database file named `nic_app.db`.
-
-To inspect the data:
-1.  **Using Command Line**:
-    ```bash
-    sqlite3 nic_app.db
-    sqlite> .headers on
-    sqlite> .mode column
-    sqlite> SELECT * FROM settings;
-    sqlite> .quit
-    ```
-2.  **Data Stored**:
-    - `id`: Primary Key (always 1 for single-user config).
-    - `api_key`: The saved Google Gemini API Key.
-    - `theme_mode`: Current UI theme ('Dark' or 'Light').
+[MIT](LICENSE)
